@@ -16,6 +16,7 @@ audit log and a public trace.
 | Environment variables | [../06_Setup_Instructions/Environment_Configuration.md](../06_Setup_Instructions/Environment_Configuration.md) |
 | Test cases | [../04_Test_Cases/Test_Cases.pdf](../04_Test_Cases/Test_Cases.pdf) |
 | Demo video (7 min, with voice-over) | [../03_Demo/Nivaran_AI_Walkthrough.mp4](../03_Demo/Nivaran_AI_Walkthrough.mp4) |
+| Demo video on Google Drive (optional) | https://drive.google.com/file/d/1zvGiWhdfLgWwFf_GmxOEuqwYhOSD0hxc/view?usp=sharing |
 | Screenshots | [../03_Demo/Screenshots](../03_Demo/Screenshots) |
 | Overview (PDF) | [Project_Overview.pdf](Project_Overview.pdf) |
 | Presentation | [../05_Presentation/Project_Presentation.pptx](../05_Presentation/Project_Presentation.pptx) |
