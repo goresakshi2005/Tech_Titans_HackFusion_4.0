@@ -20,6 +20,13 @@ audit log and a public trace.
 | Presentation | [../05_Presentation/Project_Presentation.pptx](../05_Presentation/Project_Presentation.pptx) |
 | Detailed documents | [API](../01_Source_Code/Other_Files/docs/API.md), [design decisions](../01_Source_Code/Other_Files/docs/DECISIONS.md), [user guide](../01_Source_Code/Other_Files/docs/USER_GUIDE.md), [demo script](../01_Source_Code/Other_Files/docs/DEMO_SCRIPT.md) |
 
+## Team Tech Titans
+
+- Sneha Mhatre
+- Sneha Yadav
+- Akanksha Dhamdhere
+- Sakshi Gore
+
 ## Contents of this submission
 
 | Folder | Contents |

@@ -10,6 +10,13 @@ laid out as the submission instructions ask.
 | Install | [Tech_Titans/06_Setup_Instructions/Installation_Guide.md](Tech_Titans/06_Setup_Instructions/Installation_Guide.md) |
 | The seven extensions, with tests | [Tech_Titans/04_Test_Cases/Test_Cases.pdf](Tech_Titans/04_Test_Cases/Test_Cases.pdf) |
 
+## Team Tech Titans
+
+- Sneha Mhatre
+- Sneha Yadav
+- Akanksha Dhamdhere
+- Sakshi Gore
+
 ```
 Tech_Titans/
 ├── 01_Source_Code/        Frontend, Backend, Database, Other_Files
