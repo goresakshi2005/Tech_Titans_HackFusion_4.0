@@ -1,0 +1,434 @@
+[
+  {
+    "id": "nivaranWorkOrder1",
+    "name": "Nivaran: department work order and escalation",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "nivaran-work-order",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "name": "Work order from Nivaran",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.3,
+        "position": [
+          0,
+          0
+        ],
+        "id": "work-order-from-nivaran",
+        "webhookId": "nivaran-work-order"
+      },
+      {
+        "parameters": {
+          "mode": "expression",
+          "numberOutputs": 3,
+          "output": "={{ ({ 'work_order.created': 0, 'escalation.raised': 1 })[$json.body.event] ?? 2 }}"
+        },
+        "name": "Which event",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          220,
+          0
+        ],
+        "id": "which-event"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Builds the email for one work order. Everything from the complaint is escaped before it enters the HTML.\nconst order = $input.first().json.body;\nconst esc = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst sig = String(order.callback_url || '').split('sig=')[1] || '';\nconst base = String($env.NIVARAN_N8N_PUBLIC_URL || '').replace(/\\/$/, '');\nconst link = (event) => `${base}/webhook/nivaran-department-action?ticket=${encodeURIComponent(order.ticket_id)}&event=${event}&sig=${encodeURIComponent(sig)}`;\nconst button = (event, text, colour) =>\n  `<a href=\"${link(event)}\" style=\"display:inline-block;margin:0 8px 8px 0;padding:10px 18px;border-radius:8px;background:${colour};color:#ffffff;text-decoration:none;font-weight:600\">${text}</a>`;\nconst row = (name, value) => value ? `<tr><td style=\"padding:4px 16px 4px 0;color:#5b6472\">${name}</td><td style=\"padding:4px 0\">${esc(value)}</td></tr>` : '';\nconst place = [order.locality, order.taluka].filter(Boolean).join(', ');\nconst due = order.due_at ? new Date(order.due_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '';\nconst html = `\n<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#111827;max-width:640px\">\n  <p style=\"margin:0 0 4px;color:#5b6472\">Work order for ${esc(order.department_name)}</p>\n  <h2 style=\"margin:0 0 12px\">${esc(order.ticket_id)}: ${esc(order.subcategory || 'Complaint')}</h2>\n  <p style=\"margin:0 0 12px\">${esc(order.summary)}</p>\n  <table style=\"border-collapse:collapse;margin:0 0 16px;font-size:14px\">\n    ${row('Place', place)}${row('Priority', order.priority)}${row('Finish by', due)}\n    ${row('Part of incident', order.incident_id ? `${order.incident_id} (${order.incident_ticket_count} complaints)` : '')}\n  </table>\n  <p style=\"margin:0 0 8px\">${button('acknowledged', 'Accept', '#0f766e')}${button('started', 'Start work', '#1d4ed8')}${button('completed', 'Work finished', '#7c3aed')}</p>\n  <p style=\"margin:0 0 8px;font-size:13px;color:#5b6472\">\"Work finished\" asks the citizen to confirm the fix. It does not close the complaint.</p>\n  ${order.trace_url ? `<p style=\"margin:0 0 8px;font-size:13px\"><a href=\"${esc(order.trace_url)}\">How this complaint was routed (public trace)</a></p>` : ''}\n  <p style=\"margin:16px 0 0;font-size:12px;color:#8a93a0\">${esc(order.note)}</p>\n</div>`;\nreturn [{ json: {\n  to: $env.NIVARAN_MAIL_TO, from: $env.NIVARAN_MAIL_FROM,\n  subject: `[${order.priority || 'Work order'}] ${order.ticket_id}: ${order.subcategory || 'Complaint'}${place ? ', ' + place : ''}`,\n  html, ticket_id: order.ticket_id, department_id: order.department_id,\n} }];"
+        },
+        "name": "Write the email",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          440,
+          -100
+        ],
+        "id": "write-the-email"
+      },
+      {
+        "parameters": {
+          "fromEmail": "={{ $json.from }}",
+          "toEmail": "={{ $json.to }}",
+          "subject": "={{ $json.subject }}",
+          "emailFormat": "html",
+          "html": "={{ $json.html }}",
+          "options": {
+            "appendAttribution": false
+          }
+        },
+        "name": "Email the department",
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 2.2,
+        "position": [
+          660,
+          -100
+        ],
+        "id": "email-the-department",
+        "credentials": {
+          "smtp": {
+            "id": "nivaranDemoInbox",
+            "name": "Nivaran demo inbox"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ received: true, via: 'n8n', emailed: true, ticket_id: $('Write the email').first().json.ticket_id }) }}",
+          "options": {}
+        },
+        "name": "Tell Nivaran it was sent",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          880,
+          -100
+        ],
+        "id": "tell-nivaran-it-was-sent"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Builds the alert for a supervisor. Numbers only: no complaint text, no place, no category.\nconst e = $input.first().json.body;\nconst esc = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst row = (name, value) => (value === null || value === undefined || value === '') ? '' : `<tr><td style=\"padding:4px 16px 4px 0;color:#5b6472\">${name}</td><td style=\"padding:4px 0\">${esc(value)}</td></tr>`;\nconst due = e.due_at ? new Date(e.due_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '';\nconst html = `\n<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#111827;max-width:640px\">\n  <p style=\"margin:0 0 4px;color:#b91c1c;font-weight:600\">Escalation, level ${esc(e.level)}</p>\n  <h2 style=\"margin:0 0 12px\">${esc(e.ticket_id)} may miss its deadline</h2>\n  <table style=\"border-collapse:collapse;margin:0 0 12px;font-size:14px\">\n    ${row('Department', e.department_name)}${row('Priority', e.priority)}${row('Status', String(e.status || '').replace(/_/g, ' ').toLowerCase())}\n    ${row('Due', due)}${row('Delay risk (estimate)', typeof e.risk_score === 'number' ? e.risk_score.toFixed(2) : '')}${row('Why', e.reason)}\n  </table>\n  <p style=\"margin:0 0 8px;font-size:13px;color:#5b6472\">The risk is an estimate from past cases, not a verified fact. Open the ticket in the officer console for the details.</p>\n  ${e.trace_url ? `<p style=\"margin:0 0 8px;font-size:13px\"><a href=\"${esc(e.trace_url)}\">Public trace</a></p>` : ''}\n  <p style=\"margin:16px 0 0;font-size:12px;color:#8a93a0\">${esc(e.note)}</p>\n</div>`;\nreturn [{ json: { to: $env.NIVARAN_ESCALATION_TO, from: $env.NIVARAN_MAIL_FROM, subject: `[Escalation L${e.level}] ${e.ticket_id}, ${e.department_name}`, html, ticket_id: e.ticket_id } }];"
+        },
+        "name": "Write the alert",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          440,
+          100
+        ],
+        "id": "write-the-alert"
+      },
+      {
+        "parameters": {
+          "fromEmail": "={{ $json.from }}",
+          "toEmail": "={{ $json.to }}",
+          "subject": "={{ $json.subject }}",
+          "emailFormat": "html",
+          "html": "={{ $json.html }}",
+          "options": {
+            "appendAttribution": false
+          }
+        },
+        "name": "Email the supervisor",
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 2.2,
+        "position": [
+          660,
+          100
+        ],
+        "id": "email-the-supervisor",
+        "credentials": {
+          "smtp": {
+            "id": "nivaranDemoInbox",
+            "name": "Nivaran demo inbox"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ received: true, via: 'n8n', emailed: true, ticket_id: $('Write the alert').first().json.ticket_id }) }}",
+          "options": {}
+        },
+        "name": "Tell Nivaran the alert was sent",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          880,
+          100
+        ],
+        "id": "tell-nivaran-the-alert-was-sent"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ received: true, via: 'n8n', emailed: false }) }}",
+          "options": {}
+        },
+        "name": "Other events",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          440,
+          250
+        ],
+        "id": "other-events"
+      },
+      {
+        "parameters": {
+          "httpMethod": "GET",
+          "path": "nivaran-department-action",
+          "responseMode": "responseNode",
+          "options": {
+            "ignoreBots": true
+          }
+        },
+        "name": "Button clicked in the email",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.3,
+        "position": [
+          0,
+          400
+        ],
+        "id": "button-clicked-in-the-email",
+        "webhookId": "nivaran-department-action"
+      },
+      {
+        "parameters": {
+          "jsCode": "// A button in the email was clicked. Only well-formed values go on to Nivaran, which checks the signature itself.\nconst q = $input.first().json.query || {};\nconst ticket = String(q.ticket || '');\nconst event = String(q.event || '');\nconst sig = String(q.sig || '');\nconst valid = /^NVR-\\d{6,}$/.test(ticket) && ['acknowledged', 'started', 'completed'].includes(event) && /^[0-9a-f]{64}$/.test(sig);\nreturn [{ json: { valid, ticket, event, sig, url: String($env.NIVARAN_API_URL || '').replace(/\\/$/, '') + '/api/webhooks/department-callback' } }];"
+        },
+        "name": "Check the click",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          400
+        ],
+        "id": "check-the-click"
+      },
+      {
+        "parameters": {
+          "mode": "expression",
+          "numberOutputs": 2,
+          "output": "={{ $json.valid ? 0 : 1 }}"
+        },
+        "name": "Valid link",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          440,
+          400
+        ],
+        "id": "valid-link"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $json.url }}",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "sig",
+                "value": "={{ $json.sig }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ ticket_id: $json.ticket, event: $json.event }) }}",
+          "options": {
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            },
+            "timeout": 20000
+          }
+        },
+        "name": "Report to Nivaran",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          660,
+          300
+        ],
+        "id": "report-to-nivaran"
+      },
+      {
+        "parameters": {
+          "jsCode": "// The page the department sees after a click. It only repeats what Nivaran answered.\nconst item = $input.first().json;\nconst asked = $('Check the click').first().json;\nconst esc = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst STATUS = { IN_PROGRESS: 'Work in progress', RESOLVED_PENDING_CONFIRMATION: 'Waiting for the citizen to confirm the fix', ASSIGNED: 'Assigned to the department' };\nlet title, text;\nif (!asked.valid) {\n  title = 'This link is not valid'; text = 'Open the work order email again and use one of its buttons.';\n} else if (item.statusCode >= 200 && item.statusCode < 300) {\n  const status = item.body && item.body.status;\n  title = `Recorded for ${esc(asked.ticket)}`; text = `The complaint is now: ${esc(STATUS[status] || status)}.`;\n} else if (item.statusCode === 401) {\n  title = 'This link is not valid'; text = 'Open the work order email again and use one of its buttons.';\n} else {\n  const detail = item.body && (item.body.detail || item.body.message);\n  title = `Nothing was changed for ${esc(asked.ticket)}`;\n  text = item.statusCode ? esc(typeof detail === 'string' ? detail : `Nivaran answered ${item.statusCode}.`) : 'Nivaran could not be reached. Please try again.';\n}\nconst html = `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Nivaran AI</title></head>\n<body style=\"font-family:Segoe UI,Arial,sans-serif;background:#f5f7fb;color:#111827;margin:0;padding:48px 16px\">\n<div style=\"max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ef;border-radius:12px;padding:24px\">\n<p style=\"margin:0 0 4px;color:#5b6472;font-size:13px\">Nivaran AI \u00b7 department work order</p>\n<h1 style=\"font-size:20px;margin:0 0 8px\">${title}</h1><p style=\"margin:0\">${text}</p></div></body></html>`;\nreturn [{ json: { html } }];"
+        },
+        "name": "Write the result page",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          880,
+          400
+        ],
+        "id": "write-the-result-page"
+      },
+      {
+        "parameters": {
+          "respondWith": "text",
+          "responseBody": "={{ $json.html }}",
+          "options": {
+            "responseHeaders": {
+              "entries": [
+                {
+                  "name": "Content-Type",
+                  "value": "text/html; charset=utf-8"
+                }
+              ]
+            }
+          }
+        },
+        "name": "Show the result",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          1100,
+          400
+        ],
+        "id": "show-the-result"
+      }
+    ],
+    "connections": {
+      "Work order from Nivaran": {
+        "main": [
+          [
+            {
+              "node": "Which event",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Which event": {
+        "main": [
+          [
+            {
+              "node": "Write the email",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Write the alert",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Other events",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write the alert": {
+        "main": [
+          [
+            {
+              "node": "Email the supervisor",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Email the supervisor": {
+        "main": [
+          [
+            {
+              "node": "Tell Nivaran the alert was sent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write the email": {
+        "main": [
+          [
+            {
+              "node": "Email the department",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Email the department": {
+        "main": [
+          [
+            {
+              "node": "Tell Nivaran it was sent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Button clicked in the email": {
+        "main": [
+          [
+            {
+              "node": "Check the click",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check the click": {
+        "main": [
+          [
+            {
+              "node": "Valid link",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Valid link": {
+        "main": [
+          [
+            {
+              "node": "Report to Nivaran",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Write the result page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Report to Nivaran": {
+        "main": [
+          [
+            {
+              "node": "Write the result page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write the result page": {
+        "main": [
+          [
+            {
+              "node": "Show the result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "pinData": {},
+    "meta": {
+      "instanceId": "nivaran-demo"
+    }
+  }
+]

@@ -1,0 +1,30 @@
+# One container for a hosted deployment: the API, the built web app, the three data files and the search
+# model. Build it from the repository root:  docker build -f Dockerfile.deploy -t nivaran .
+# Docker Compose does not use this file. See "Deploying" in README.md and docs/DECISIONS.md #173.
+
+FROM node:20-alpine AS web
+WORKDIR /web
+COPY apps/web/package.json apps/web/package-lock.json* ./
+RUN npm ci || npm install
+COPY apps/web ./
+RUN npm run build
+
+FROM python:3.12-slim
+# STT_PROVIDER=disabled: no speech model in the container; the citizen app falls back to the browser's
+# own dictation. A host may set it to sarvam with a key. UPLOAD_DIR is where the host's disk is mounted.
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    DATA_DIR=/nivaran/data HF_HOME=/nivaran/models UPLOAD_DIR=/nivaran/uploads \
+    WEB_DIST=/nivaran/web STT_PROVIDER=disabled
+WORKDIR /nivaran/apps/api
+COPY apps/api/pyproject.toml ./
+RUN pip install .
+COPY apps/api/app ./app
+COPY data/*.csv /nivaran/data/
+# The organisers' policy updates (V2 to V4 and the bad files), activated from the officer console.
+COPY data/policy_updates /nivaran/data/policy_updates
+# Download the search model now, so a restart never waits for it or depends on another site being up.
+RUN python -c "from app.services.embeddings import get_model; get_model()"
+COPY --from=web /web/dist /nivaran/web
+EXPOSE 8000
+# Hosts name the port in PORT. One process only: the deadline check runs inside it.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

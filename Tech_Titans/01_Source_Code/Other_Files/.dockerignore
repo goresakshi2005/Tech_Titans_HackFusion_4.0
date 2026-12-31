@@ -1,0 +1,13 @@
+# For builds from the repository root (Dockerfile.deploy). Keys and local data never enter the build.
+.env
+.env.*
+!.env.example
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/.pytest_cache
+models
+uploads
+*.dump

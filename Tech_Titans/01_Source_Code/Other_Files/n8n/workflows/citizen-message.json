@@ -1,0 +1,176 @@
+[
+  {
+    "id": "nivaranCitizenMsg1",
+    "name": "Nivaran: message to the citizen",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "nivaran-citizen-message",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "name": "Message from Nivaran",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.3,
+        "position": [
+          0,
+          0
+        ],
+        "id": "message-from-nivaran",
+        "webhookId": "nivaran-citizen-message"
+      },
+      {
+        "parameters": {
+          "jsCode": "// One message for one citizen. Only a well-formed address is used; the text is sent as plain text.\nconst m = $input.first().json.body;\nconst to = String(m.to || '').trim();\nconst ok = m.event === 'citizen.notification' && /^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$/.test(to) && typeof m.message === 'string' && m.message.length > 0;\nreturn [{ json: { ok, to, from: $env.NIVARAN_MAIL_FROM, subject: String(m.subject || 'Nivaran AI').slice(0, 120), text: String(m.message || '').slice(0, 2000), ticket_id: m.ticket_id } }];"
+        },
+        "name": "Check the message",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          0
+        ],
+        "id": "check-the-message"
+      },
+      {
+        "parameters": {
+          "mode": "expression",
+          "numberOutputs": 2,
+          "output": "={{ $json.ok ? 0 : 1 }}"
+        },
+        "name": "Usable",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.5,
+        "position": [
+          440,
+          0
+        ],
+        "id": "usable"
+      },
+      {
+        "parameters": {
+          "fromEmail": "={{ $json.from }}",
+          "toEmail": "={{ $json.to }}",
+          "subject": "={{ $json.subject }}",
+          "emailFormat": "text",
+          "text": "={{ $json.text }}",
+          "options": {
+            "appendAttribution": false
+          }
+        },
+        "name": "Email the citizen",
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 2.2,
+        "position": [
+          660,
+          -100
+        ],
+        "id": "email-the-citizen",
+        "credentials": {
+          "smtp": {
+            "id": "nivaranDemoInbox",
+            "name": "Nivaran demo inbox"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ received: true, via: 'n8n', emailed: true }) }}",
+          "options": {}
+        },
+        "name": "Sent",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          880,
+          -100
+        ],
+        "id": "sent"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ received: false, reason: 'not a usable message' }) }}",
+          "options": {
+            "responseCode": 422
+          }
+        },
+        "name": "Refused",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          660,
+          100
+        ],
+        "id": "refused"
+      }
+    ],
+    "connections": {
+      "Message from Nivaran": {
+        "main": [
+          [
+            {
+              "node": "Check the message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check the message": {
+        "main": [
+          [
+            {
+              "node": "Usable",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Usable": {
+        "main": [
+          [
+            {
+              "node": "Email the citizen",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Refused",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Email the citizen": {
+        "main": [
+          [
+            {
+              "node": "Sent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "saveDataSuccessExecution": "none",
+      "saveDataErrorExecution": "none",
+      "saveManualExecutions": false,
+      "saveExecutionProgress": false
+    },
+    "pinData": {},
+    "meta": {
+      "instanceId": "nivaran-demo"
+    }
+  }
+]

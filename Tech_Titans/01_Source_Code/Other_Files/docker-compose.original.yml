@@ -1,0 +1,89 @@
+# Nivaran AI - one command: docker compose up --build
+# Services: db (Postgres 16 + pgvector), api (FastAPI + LangGraph), web (React/Vite)
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: nivaran
+      POSTGRES_PASSWORD: nivaran
+      POSTGRES_DB: nivaran
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nivaran -d nivaran"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./apps/api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://nivaran:nivaran@db:5432/nivaran
+      DATA_DIR: /nivaran/data
+      HF_HOME: /nivaran/models            # embedding model cache; downloaded on first start only if empty
+      UPLOAD_DIR: /nivaran/uploads        # photos on tickets
+    ports:
+      - "${API_PORT:-8000}:8000"   # host port; container always 8000
+    volumes:
+      - ./data:/nivaran/data:ro
+      - ./models:/nivaran/models
+      - uploads:/nivaran/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/meta/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 300s   # first start embeds 800 history rows on CPU
+
+  web:
+    build: ./apps/web
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8000
+    ports:
+      - "${WEB_PORT:-5173}:5173"   # host port; container always 5173
+    depends_on:
+      - api
+
+  # Automation layer (P3), off unless asked for: docker compose --profile automation up -d
+  # n8n only delivers. It gets redacted work orders, emails the demo inbox, and reports clicks back to the API.
+  n8n:
+    image: n8nio/n8n:3.7.4
+    profiles: ["automation"]
+    environment:
+      NIVARAN_API_URL: ${N8N_API_URL:-http://api:8000}             # how n8n reaches the API
+      NIVARAN_N8N_PUBLIC_URL: ${N8N_PUBLIC_URL:-http://localhost:5678}   # how the reader of an email reaches n8n
+      NIVARAN_MAIL_FROM: ${N8N_MAIL_FROM:-nivaran@example.invalid}
+      NIVARAN_MAIL_TO: ${N8N_MAIL_TO:-department-inbox@example.invalid}
+      NIVARAN_ESCALATION_TO: ${N8N_ESCALATION_TO:-supervisor-inbox@example.invalid}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"                        # the workflows read the five values above
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: Asia/Kolkata
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8ndata:/home/node/.n8n
+      - ./n8n:/nivaran-n8n:ro
+    depends_on:
+      - mailpit
+
+  # The demo inbox: every email n8n sends lands here and nowhere else. Open http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    profiles: ["automation"]
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  dbdata:
+  uploads:
+  n8ndata:

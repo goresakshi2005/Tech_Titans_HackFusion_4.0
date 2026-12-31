@@ -1,0 +1,16 @@
+Demo photos for the Nivaran AI presentation. All three show one location.
+
+Photo_B_officer_road_repaired_after.jpg
+  The original photo, unchanged (resized to 1280 px wide by Wikimedia).
+  "Gohai Kamal Ali" by Nayandeepfact, Wikimedia Commons, CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Gohai_Kamal_Ali.jpg
+
+Photo_A_citizen_pothole_before.jpg
+Photo_C_citizen_dispute_pothole_still_there.jpg
+  EDITED demo images, not real records of this road: the photo above, cropped, with a pothole
+  pasted in from another photo. Shared under CC BY-SA 4.0 like the road photo.
+  Road: "Gohai Kamal Ali" by Nayandeepfact, CC BY-SA 4.0 (link above)
+  Pothole: "Bache ENP1" by AnonymousUnknown author, Wikimedia Commons, CC0
+  https://commons.wikimedia.org/wiki/File:Bache_ENP1.jpg
+
+Licence text: https://creativecommons.org/licenses/by-sa/4.0/
