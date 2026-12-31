@@ -15,6 +15,7 @@ audit log and a public trace.
 | How to install | [../06_Setup_Instructions/Installation_Guide.md](../06_Setup_Instructions/Installation_Guide.md) |
 | Environment variables | [../06_Setup_Instructions/Environment_Configuration.md](../06_Setup_Instructions/Environment_Configuration.md) |
 | Test cases | [../04_Test_Cases/Test_Cases.pdf](../04_Test_Cases/Test_Cases.pdf) |
+| Demo video (7 min, with voice-over) | [../03_Demo/Nivaran_AI_Walkthrough.mp4](../03_Demo/Nivaran_AI_Walkthrough.mp4) |
 | Screenshots | [../03_Demo/Screenshots](../03_Demo/Screenshots) |
 | Overview (PDF) | [Project_Overview.pdf](Project_Overview.pdf) |
 | Presentation | [../05_Presentation/Project_Presentation.pptx](../05_Presentation/Project_Presentation.pptx) |
@@ -33,7 +34,7 @@ audit log and a public trace.
 |---|---|
 | `01_Source_Code/` | `Frontend/` (React web app), `Backend/` (FastAPI, agents, tests), `Database/` (schema and the organisers' data), `Other_Files/` (Docker files, scripts, n8n workflows, detailed documents) |
 | `02_Documentation/` | This README, `Project_Overview.pdf`, `Architecture_Diagram.png` |
-| `03_Demo/Screenshots/` | 39 screenshots of the running app, in demo order, with an index |
+| `03_Demo/` | `Nivaran_AI_Walkthrough.mp4`, a narrated walkthrough of every feature, and `Screenshots/`: 39 screenshots of the running app, in demo order, with an index |
 | `04_Test_Cases/` | `Test_Cases.pdf` and `Sample_Test_Data/` |
 | `05_Presentation/` | `Project_Presentation.pptx` (15 slides) and the same slides as `Project_Presentation.pdf` |
 | `06_Setup_Instructions/` | `Installation_Guide.md`, `Requirements.txt`, `Environment_Configuration.md` |
