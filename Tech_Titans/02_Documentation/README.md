@@ -35,7 +35,7 @@ audit log and a public trace.
 | `02_Documentation/` | This README, `Project_Overview.pdf`, `Architecture_Diagram.png` |
 | `03_Demo/Screenshots/` | 39 screenshots of the running app, in demo order, with an index |
 | `04_Test_Cases/` | `Test_Cases.pdf` and `Sample_Test_Data/` |
-| `05_Presentation/` | `Project_Presentation.pptx` |
+| `05_Presentation/` | `Project_Presentation.pptx` (15 slides) and the same slides as `Project_Presentation.pdf` |
 | `06_Setup_Instructions/` | `Installation_Guide.md`, `Requirements.txt`, `Environment_Configuration.md` |
 
 ## Features
